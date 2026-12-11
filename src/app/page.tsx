@@ -123,7 +123,7 @@ export default function TodayPage() {
                 <p className="text-rose-700 dark:text-rose-300">
                   Run the <code className="font-mono">ALTER TABLE</code> migration in{" "}
                   <code className="font-mono">supabase/schema.sql</code> inside your Supabase SQL
-                  Editor to allow syncing notes.
+                  Editor to allow syncing notes and pumping logs.
                 </p>
               )}
               <div className="flex items-center gap-2 pt-1">
@@ -191,7 +191,7 @@ export default function TodayPage() {
       <QuickActions status={status} nowMs={nowMs} onToast={setToast} />
 
       {/* Today Totals Bar */}
-      <section className="grid grid-cols-3 gap-2 rounded-2xl border border-slate-200 bg-white p-3 text-center shadow-sm dark:border-slate-800 dark:bg-slate-900/50 dark:shadow-none">
+      <section className="grid grid-cols-2 gap-2.5 rounded-2xl border border-slate-200 bg-white p-3 text-center shadow-sm dark:border-slate-800 dark:bg-slate-900/50 dark:shadow-none sm:grid-cols-4">
         <div>
           <div className="text-[11px] text-slate-500 dark:text-slate-400">Feeds Today</div>
           <div className="text-sm font-semibold text-amber-700 dark:text-amber-300">
@@ -199,6 +199,16 @@ export default function TodayPage() {
             {todaySummary.totalBottleMl > 0
               ? ` · ${formatVolume(todaySummary.totalBottleMl, profile.volumeUnit)}`
               : ""}
+          </div>
+        </div>
+        <div>
+          <div className="text-[11px] text-slate-500 dark:text-slate-400">Pumped Today</div>
+          <div className="text-sm font-semibold text-pink-700 dark:text-pink-300">
+            {todaySummary.pumpedMl > 0
+              ? `${formatVolume(todaySummary.pumpedMl, profile.volumeUnit)}${
+                  todaySummary.pumpCount > 0 ? ` (${todaySummary.pumpCount})` : ""
+                }`
+              : `0 ${profile.volumeUnit}`}
           </div>
         </div>
         <div>

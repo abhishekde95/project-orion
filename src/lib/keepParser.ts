@@ -367,23 +367,32 @@ function classifySegment(segment: string): ClassifiedSegment[] {
 
   const ozMatch = lower.match(/(\d+(?:\.\d+)?)\s*(?:oz|ounces?)\b/);
   const mlMatch = lower.match(/(\d+(?:\.\d+)?)\s*ml\b/);
-  const isFeed =
-    Boolean(ozMatch || mlMatch) ||
-    /\b(feed|feeds|fed|feeding|bottle|bottles|formula|milk|breast|breasts|nurse|nursed|nursing|bf|left|right|latch|latched|pumped|l|r)\b/i.test(
+  const hasPumpWord = /\b(pump|pumps|pumped|pumping)\b/i.test(lower);
+  const hasExplicitFeedWord =
+    /\b(feed|feeds|fed|feeding|bottle|bottles|formula|nurse|nursed|nursing|bf|latch|latched)\b/i.test(
       strippedForFeed
     );
+  const isPump = hasPumpWord && !hasExplicitFeedWord;
+  const isFeed =
+    !isPump &&
+    (Boolean(ozMatch || mlMatch) ||
+      /\b(feed|feeds|fed|feeding|bottle|bottles|formula|milk|breast|breasts|nurse|nursed|nursing|bf|left|right|latch|latched|pumped|l|r)\b/i.test(
+        strippedForFeed
+      ));
   const isNap = /\b(nap|naps|napped|sleep|slept|asleep|bed|bedtime|crib|bassinet|nighttime)\b/i.test(
     strippedForNap
   );
 
   const diaper = detectDiaperSignals(lower);
-  const isDiaper = diaper.hasSpecificDiaper || (diaper.hasBothKeyword && !isFeed && !isNap);
+  const isDiaper =
+    diaper.hasSpecificDiaper || (diaper.hasBothKeyword && !isFeed && !isNap && !isPump);
 
   const results: ClassifiedSegment[] = [];
 
-  // Build feed/nap primary event if present
+  // Build feed/pump/nap primary event if present
   let primaryType: CareEvent["eventType"] | null = null;
-  if (isNap && !isFeed && !isDiaper) primaryType = "nap";
+  if (isPump) primaryType = "pump";
+  else if (isNap && !isFeed && !isDiaper) primaryType = "nap";
   else if (isDiaper && !isFeed && !isNap) primaryType = "diaper";
   else if (isFeed) primaryType = "feed";
   else if (isNap) primaryType = "nap";
@@ -397,7 +406,33 @@ function classifySegment(segment: string): ClassifiedSegment[] {
     return "wet";
   };
 
-  if (primaryType === "feed") {
+  if (primaryType === "pump") {
+    let amountMl: number | undefined;
+    if (ozMatch) amountMl = ozToMl(Number(ozMatch[1]));
+    else if (mlMatch) amountMl = Math.round(Number(mlMatch[1]));
+
+    results.push({
+      rawSegment: trimmed,
+      eventType: "pump",
+      amountMl,
+      times,
+      durationMins,
+      preferMidnightContext: /\b(night|nighttime|midnight)\b/i.test(lower),
+      inlinePeriodHint,
+    });
+
+    if (diaper.hasSpecificDiaper) {
+      results.push({
+        rawSegment: trimmed,
+        eventType: "diaper",
+        diaperKind: buildDiaperKind(),
+        times,
+        durationMins: null,
+        preferMidnightContext: /\b(night|nighttime|midnight)\b/i.test(lower),
+        inlinePeriodHint,
+      });
+    }
+  } else if (primaryType === "feed") {
     let feedMethod: FeedMethod;
     let amountMl: number | undefined;
     if (ozMatch) amountMl = ozToMl(Number(ozMatch[1]));
@@ -477,7 +512,7 @@ function isPureDiaperNoTimeChunk(chunk: string): boolean {
   const ozOrMl = /\d+(?:\.\d+)?\s*(?:oz|ounces?|ml)\b/i.test(lower);
   const feedOrNap =
     ozOrMl ||
-    /\b(feed|feeds|fed|feeding|bottle|bottles|formula|milk|breast|nurse|nursed|bf|nap|naps|sleep|slept|bed)\b/i.test(
+    /\b(feed|feeds|fed|feeding|bottle|bottles|formula|milk|breast|nurse|nursed|bf|pump|pumps|pumped|pumping|nap|naps|sleep|slept|bed)\b/i.test(
       lower
     );
   if (feedOrNap) return false;
@@ -492,7 +527,7 @@ function isDiaperOnlyChunk(chunk: string): boolean {
   const ozOrMl = /\d+(?:\.\d+)?\s*(?:oz|ounces?|ml)\b/i.test(lower);
   const feedOrNap =
     ozOrMl ||
-    /\b(feed|feeds|fed|feeding|bottle|bottles|formula|milk|breast|nurse|nursed|bf|nap|naps|sleep|slept|bed)\b/i.test(
+    /\b(feed|feeds|fed|feeding|bottle|bottles|formula|milk|breast|nurse|nursed|bf|pump|pumps|pumped|pumping|nap|naps|sleep|slept|bed)\b/i.test(
       lower
     );
   if (feedOrNap) return false;
@@ -773,7 +808,7 @@ function finalizeEvent(
         endedAt = startedAt;
       }
     }
-  } else if (classified.eventType === "diaper") {
+  } else if (classified.eventType === "diaper" || classified.eventType === "pump") {
     endedAt = startedAt;
   } else if (classified.eventType === "nap" && !endedAt) {
     endedAt = new Date(resolvedStartMs + 45 * 60000);

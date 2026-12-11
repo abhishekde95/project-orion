@@ -66,6 +66,8 @@ export function computeDailyTrends(
       bottleMilkMl: 0,
       bottleFormulaMl: 0,
       totalBottleMl: 0,
+      pumpedMl: 0,
+      pumpCount: 0,
       nursingMins: 0,
       daySleepHours: 0,
       nightSleepHours: 0,
@@ -119,6 +121,9 @@ export function computeDailyTrends(
         const mins = Math.max(0, (new Date(ev.endedAt).getTime() - startMs) / 60000);
         point.nursingMins += mins;
       }
+    } else if (ev.eventType === "pump") {
+      point.pumpCount += 1;
+      point.pumpedMl += ev.amountMl ?? 0;
     } else if (ev.eventType === "diaper") {
       if (ev.diaperKind === "wet") {
         point.wetOnlyDiapers += 1;
@@ -143,6 +148,7 @@ export function computeDailyTrends(
     bottleMilkMl: Math.round(p.bottleMilkMl),
     bottleFormulaMl: Math.round(p.bottleFormulaMl),
     totalBottleMl: Math.round(p.totalBottleMl),
+    pumpedMl: Math.round(p.pumpedMl),
   }));
 }
 
@@ -202,6 +208,8 @@ export function getTodaySummary(events: CareEvent[], now: Date = new Date()) {
       bottleMilkMl: 0,
       bottleFormulaMl: 0,
       totalBottleMl: 0,
+      pumpedMl: 0,
+      pumpCount: 0,
       nursingMins: 0,
       daySleepHours: 0,
       nightSleepHours: 0,

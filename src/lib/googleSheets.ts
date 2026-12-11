@@ -222,7 +222,13 @@ function rowToSheetEvent(row: string[]): SheetEventRecord | null {
   const eventType = row[2]?.trim() as EventType | undefined;
   const startedAt = row[3]?.trim();
   if (!id || !babyId || !startedAt) return null;
-  if (eventType !== "feed" && eventType !== "nap" && eventType !== "diaper" && eventType !== "note") {
+  if (
+    eventType !== "feed" &&
+    eventType !== "nap" &&
+    eventType !== "diaper" &&
+    eventType !== "note" &&
+    eventType !== "pump"
+  ) {
     return null;
   }
 

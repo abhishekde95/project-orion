@@ -139,6 +139,48 @@ export function FeedBarChart({
   );
 }
 
+export function PumpedBarChart({
+  data,
+  unit,
+}: {
+  data: DailyTrendPoint[];
+  unit: VolumeUnit;
+}) {
+  const colors = useChartColors();
+  const chartData = data.map((d) => ({
+    ...d,
+    pumpedDisplay: unit === "oz" ? mlToOz(d.pumpedMl) : d.pumpedMl,
+  }));
+
+  return (
+    <div className="rounded-2xl border border-slate-200 bg-white px-3 py-4 shadow-sm dark:border-slate-800 dark:bg-slate-900/75 dark:shadow-none sm:p-4">
+      <div className="mb-3 flex items-center justify-between">
+        <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
+          Pumped Breast Milk ({unit})
+        </h3>
+        <span className="text-[11px] text-slate-500 dark:text-slate-400">{unit} / day</span>
+      </div>
+      <div className="h-60 w-full sm:h-64">
+        <ResponsiveContainer width="100%" height="100%">
+          <BarChart data={chartData} margin={CHART_MARGIN}>
+            <CartesianGrid strokeDasharray="3 3" stroke={colors.grid} vertical={false} />
+            <XAxis dataKey="label" tick={{ fill: colors.tick, fontSize: 11 }} />
+            <YAxis width={30} tick={{ fill: colors.tick, fontSize: 11 }} />
+            <Tooltip contentStyle={colors.tooltip} />
+            <Legend wrapperStyle={{ fontSize: "11px" }} />
+            <Bar
+              dataKey="pumpedDisplay"
+              name={`Pumped (${unit})`}
+              fill="#ec4899"
+              radius={[4, 4, 0, 0]}
+            />
+          </BarChart>
+        </ResponsiveContainer>
+      </div>
+    </div>
+  );
+}
+
 export function DiaperBarChart({ data }: { data: DailyTrendPoint[] }) {
   const colors = useChartColors();
   return (

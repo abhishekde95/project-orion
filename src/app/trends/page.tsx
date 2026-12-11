@@ -5,6 +5,7 @@ import { StickyNote } from "lucide-react";
 import {
   DiaperBarChart,
   FeedBarChart,
+  PumpedBarChart,
   RhythmStripChart,
   SleepBarChart,
 } from "@/components/charts/TrendCharts";
@@ -35,12 +36,17 @@ export default function TrendsPage() {
 
   const averages = useMemo(() => {
     const activeDays = dailyData.filter(
-      (d) => d.feedCount > 0 || d.totalSleepHours > 0 || d.totalWetDiapers + d.totalDirtyDiapers > 0
+      (d) =>
+        d.feedCount > 0 ||
+        d.pumpedMl > 0 ||
+        d.totalSleepHours > 0 ||
+        d.totalWetDiapers + d.totalDirtyDiapers > 0
     );
     const denom = Math.max(1, activeDays.length);
     const totalSleep = dailyData.reduce((acc, d) => acc + d.totalSleepHours, 0);
     const totalFeeds = dailyData.reduce((acc, d) => acc + d.feedCount, 0);
     const totalMl = dailyData.reduce((acc, d) => acc + d.totalBottleMl, 0);
+    const totalPumpedMl = dailyData.reduce((acc, d) => acc + d.pumpedMl, 0);
     const totalDiapers = dailyData.reduce(
       (acc, d) => acc + d.wetOnlyDiapers + d.dirtyOnlyDiapers + d.bothDiapers,
       0
@@ -54,6 +60,10 @@ export default function TrendsPage() {
         profile.volumeUnit === "oz"
           ? `${mlToOz(totalMl / denom)} oz`
           : `${Math.round(totalMl / denom)} ml`,
+      avgPumped:
+        profile.volumeUnit === "oz"
+          ? `${mlToOz(totalPumpedMl / denom)} oz`
+          : `${Math.round(totalPumpedMl / denom)} ml`,
       avgDiapers: (totalDiapers / denom).toFixed(1),
     };
   }, [dailyData, profile.volumeUnit]);
@@ -123,7 +133,7 @@ export default function TrendsPage() {
       </header>
 
       {/* Daily Averages */}
-      <section className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+      <section className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-5">
         <div className="rounded-2xl border border-slate-200 bg-white p-3 shadow-sm dark:border-slate-800 dark:bg-slate-900/75 dark:shadow-none">
           <div className="text-[11px] text-slate-500 dark:text-slate-400">Avg Sleep / Day</div>
           <div className="mt-1 text-lg font-bold text-indigo-700 dark:text-indigo-300">
@@ -140,6 +150,12 @@ export default function TrendsPage() {
           <div className="text-[11px] text-slate-500 dark:text-slate-400">Avg Bottle / Day</div>
           <div className="mt-1 text-lg font-bold text-sky-700 dark:text-sky-300">
             {averages.avgBottle}
+          </div>
+        </div>
+        <div className="rounded-2xl border border-slate-200 bg-white p-3 shadow-sm dark:border-slate-800 dark:bg-slate-900/75 dark:shadow-none">
+          <div className="text-[11px] text-slate-500 dark:text-slate-400">Avg Pumped / Day</div>
+          <div className="mt-1 text-lg font-bold text-pink-700 dark:text-pink-300">
+            {averages.avgPumped}
           </div>
         </div>
         <div className="rounded-2xl border border-slate-200 bg-white p-3 shadow-sm dark:border-slate-800 dark:bg-slate-900/75 dark:shadow-none">
@@ -179,6 +195,8 @@ export default function TrendsPage() {
         </div>
         <FeedBarChart data={dailyData} unit={profile.volumeUnit} mode={feedMode} />
       </div>
+
+      <PumpedBarChart data={dailyData} unit={profile.volumeUnit} />
 
       <DiaperBarChart data={dailyData} />
 

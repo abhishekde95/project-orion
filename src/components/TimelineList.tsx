@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { Droplets, Moon, Pencil, StickyNote, Trash2, Utensils } from "lucide-react";
+import { Droplets, FlaskConical, Moon, Pencil, StickyNote, Trash2, Utensils } from "lucide-react";
 import {
   diaperKindLabel,
   diffMinutes,
@@ -39,6 +39,13 @@ function EventIcon({ type }: { type: CareEvent["eventType"] }) {
     return (
       <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-violet-100 text-violet-700 dark:bg-violet-500/15 dark:text-violet-300">
         <StickyNote className="h-4 w-4" />
+      </div>
+    );
+  }
+  if (type === "pump") {
+    return (
+      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-pink-100 text-pink-700 dark:bg-pink-500/15 dark:text-pink-300">
+        <FlaskConical className="h-4 w-4" />
       </div>
     );
   }
@@ -80,9 +87,10 @@ export function TimelineList({ events }: Props) {
     const isBottle =
       ev.eventType === "feed" &&
       (editFeedMethod === "bottle_milk" || editFeedMethod === "bottle_formula");
+    const isVolumeOnly = isBottle || ev.eventType === "pump";
 
     let endedAt: string | null;
-    if (ev.eventType === "diaper" || ev.eventType === "note" || isBottle) {
+    if (ev.eventType === "diaper" || ev.eventType === "note" || isVolumeOnly) {
       endedAt = startIso;
     } else {
       endedAt = editEnd ? new Date(editEnd).toISOString() : null;
@@ -90,7 +98,7 @@ export function TimelineList({ events }: Props) {
 
     const parsedAmount = Number(editAmount);
     const amountMl =
-      isBottle && parsedAmount > 0
+      isVolumeOnly && parsedAmount > 0
         ? profile.volumeUnit === "oz"
           ? ozToMl(parsedAmount)
           : Math.round(parsedAmount)
@@ -119,7 +127,10 @@ export function TimelineList({ events }: Props) {
     <div className="space-y-2">
       {events.map((ev) => {
         const durationMins =
-          ev.endedAt && ev.eventType !== "diaper" && ev.eventType !== "note"
+          ev.endedAt &&
+          ev.eventType !== "diaper" &&
+          ev.eventType !== "note" &&
+          ev.eventType !== "pump"
             ? diffMinutes(ev.startedAt, new Date(ev.endedAt).getTime())
             : null;
 
@@ -131,6 +142,9 @@ export function TimelineList({ events }: Props) {
           title = ev.endedAt ? "Nap" : "Sleeping (active)";
         } else if (ev.eventType === "note") {
           title = ev.notes?.trim() || "Note";
+        } else if (ev.eventType === "pump") {
+          const vol = formatVolume(ev.amountMl, profile.volumeUnit);
+          title = `Pumped${vol ? ` · ${vol}` : ""}`;
         } else {
           title = `Diaper · ${diaperKindLabel(ev.diaperKind)}`;
         }
@@ -139,6 +153,7 @@ export function TimelineList({ events }: Props) {
           ev.endedAt &&
           ev.eventType !== "diaper" &&
           ev.eventType !== "note" &&
+          ev.eventType !== "pump" &&
           ev.endedAt !== ev.startedAt
             ? `${formatTimeShort(ev.startedAt)} – ${formatTimeShort(ev.endedAt)}`
             : formatTimeShort(ev.startedAt);
@@ -223,18 +238,37 @@ export function TimelineList({ events }: Props) {
                       className="mt-1 w-full rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
                     />
                   </label>
-                  {ev.eventType !== "diaper" && ev.eventType !== "note" && !isEditBottle && (
-                    <label className="text-slate-600 dark:text-slate-400">
-                      End Time
-                      <input
-                        type="datetime-local"
-                        value={editEnd}
-                        onChange={(e) => setEditEnd(e.target.value)}
-                        className="mt-1 w-full rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
-                      />
-                    </label>
-                  )}
+                  {ev.eventType !== "diaper" &&
+                    ev.eventType !== "note" &&
+                    ev.eventType !== "pump" &&
+                    !isEditBottle && (
+                      <label className="text-slate-600 dark:text-slate-400">
+                        End Time
+                        <input
+                          type="datetime-local"
+                          value={editEnd}
+                          onChange={(e) => setEditEnd(e.target.value)}
+                          className="mt-1 w-full rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+                        />
+                      </label>
+                    )}
                 </div>
+
+                {ev.eventType === "pump" && (
+                  <label className="block text-slate-600 dark:text-slate-400">
+                    Pumped Amount ({profile.volumeUnit})
+                    <input
+                      type="number"
+                      step="0.25"
+                      min="0.25"
+                      required
+                      value={editAmount}
+                      onChange={(e) => setEditAmount(e.target.value)}
+                      placeholder={`Amount (${profile.volumeUnit})`}
+                      className="mt-1 w-full rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+                    />
+                  </label>
+                )}
 
                 {ev.eventType === "feed" && (
                   <div className="grid grid-cols-2 gap-2">

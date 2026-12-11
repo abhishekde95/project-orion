@@ -27,6 +27,7 @@ The home screen designed for instant at-a-glance status and 1-tap entries:
   - **Last Diaper:** Time since and type of the last diaper change.
 - **1-Tap Quick Actions:**
   - **Feed:** Live **Start Left / Start Right** nursing timers (with automatic alternating-side suggestion) plus a **Bottle** drawer supporting Breast Milk & Formula, quick `oz`/`ml` presets, and custom timestamps.
+  - **Pumped Milk:** 1-tap `oz`/`ml` presets plus a **Custom** drawer for exact amounts and custom timestamps.
   - **Nap / Sleep:** 1-tap Start / Wake Up timer (with Cancel option if tapped accidentally).
   - **Diaper:** Single-tap **Pee**, **Poop**, or **Both** buttons.
   - **Note / Milestone:** Free-text note box plus 1-tap preset chips (`Took a walk`, `Tummy time`, `Bath`, `First smile`, `Vitamin D`) to capture everyday moments.
@@ -35,9 +36,10 @@ The home screen designed for instant at-a-glance status and 1-tap entries:
 
 ### 2. Trends & Charts (`/trends`) — Pattern Spotting
 Visualize routines over any rolling window (**Last 7d**, **14d**, **30d**, or any custom **1–90 days**):
-- **Daily Averages:** Average sleep hours, feeds, bottle intake, and diapers per active day.
+- **Daily Averages:** Average sleep hours, feeds, bottle intake, pumped milk, and diapers per active day.
 - **Sleep Hours (Day vs. Night):** Stacked bar chart splitting daytime naps (7 AM–7 PM) and overnight sleep (7 PM–7 AM).
 - **Bottle Intake / Feeds & Nursing Minutes:** Toggle between daily bottle volume (clearly color-coded **Breast Milk** vs. **Formula**) and feed counts / nursing minutes.
+- **Pumped Breast Milk:** Dedicated daily bar chart tracking total breast milk pumped per day in `oz` or `ml`.
 - **Diaper Output:** Daily stacked breakdown of Pee, Both, and Poop changes.
 - **24-Hour Sleep & Feed Rhythm:** Day-by-day circadian strip showing sleep blocks and feed markers across midnight-to-midnight so emerging schedules jump right out.
 - **Notes & Milestones History:** Chronological list of all notes and milestones recorded within the selected window.

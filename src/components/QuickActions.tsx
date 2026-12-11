@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { Droplets, Milk, Moon, Plus, Square, StickyNote, Utensils } from "lucide-react";
+import { Droplets, FlaskConical, Milk, Moon, Plus, Square, StickyNote, Utensils } from "lucide-react";
 import {
   diaperKindLabel,
   diffMinutes,
@@ -20,12 +20,25 @@ interface Props {
 }
 
 export function QuickActions({ status, nowMs, onToast }: Props) {
-  const { profile, startTimer, stopTimer, deleteEvent, logBottle, logDiaper, logNote, addPastEvent } =
-    useOrionStore();
+  const {
+    profile,
+    startTimer,
+    stopTimer,
+    deleteEvent,
+    logBottle,
+    logPump,
+    logDiaper,
+    logNote,
+    addPastEvent,
+  } = useOrionStore();
   const [bottleOpen, setBottleOpen] = useState(false);
   const [bottleType, setBottleType] = useState<"bottle_milk" | "bottle_formula">("bottle_milk");
   const [bottleTime, setBottleTime] = useState(() => toLocalDatetimeInput(Date.now()));
   const [customAmount, setCustomAmount] = useState(profile.volumeUnit === "oz" ? "3" : "90");
+
+  const [pumpOpen, setPumpOpen] = useState(false);
+  const [pumpTime, setPumpTime] = useState(() => toLocalDatetimeInput(Date.now()));
+  const [pumpAmount, setPumpAmount] = useState(profile.volumeUnit === "oz" ? "3" : "90");
 
   const [noteInput, setNoteInput] = useState("");
   const [pastOpen, setPastOpen] = useState(false);
@@ -59,6 +72,14 @@ export function QuickActions({ status, nowMs, onToast }: Props) {
     onToast(`Logged ${val} ${profile.volumeUnit} bottle`);
   };
 
+  const handleQuickPump = (val: number, useDrawerTime: boolean) => {
+    const ml = profile.volumeUnit === "oz" ? ozToMl(val) : Math.round(val);
+    const atIso = useDrawerTime && pumpTime ? new Date(pumpTime).toISOString() : undefined;
+    logPump(ml, atIso);
+    setPumpOpen(false);
+    onToast(`Logged ${val} ${profile.volumeUnit} pumped`);
+  };
+
   const handleDiaper = (kind: DiaperKind) => {
     logDiaper(kind);
     onToast(`Logged ${diaperKindLabel(kind).toLowerCase()} diaper`);
@@ -75,18 +96,20 @@ export function QuickActions({ status, nowMs, onToast }: Props) {
 
   const isPastBottle =
     pastType === "feed" && (pastFeedMethod === "bottle_milk" || pastFeedMethod === "bottle_formula");
+  const isPastVolumeOnly = isPastBottle || pastType === "pump";
 
   const handlePastSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (pastType === "note" && !pastNotes.trim()) return;
+    const amountNum = Number(pastAmount);
+    if (pastType === "pump" && !(amountNum > 0)) return;
     const startIso = new Date(pastStart).toISOString();
     const endIso =
-      pastType === "diaper" || pastType === "note" || isPastBottle
+      pastType === "diaper" || pastType === "note" || isPastVolumeOnly
         ? startIso
         : new Date(pastEnd).toISOString();
-    const amountNum = Number(pastAmount);
     const amountMl =
-      isPastBottle && amountNum > 0
+      isPastVolumeOnly && amountNum > 0
         ? profile.volumeUnit === "oz"
           ? ozToMl(amountNum)
           : Math.round(amountNum)
@@ -291,6 +314,100 @@ export function QuickActions({ status, nowMs, onToast }: Props) {
         )}
       </div>
 
+      {/* Pumped Breast Milk Card */}
+      <div className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-sm dark:border-slate-800 dark:bg-slate-900/75 dark:shadow-none">
+        <div className="mb-2.5 flex items-center justify-between gap-2">
+          <span className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-pink-700 dark:text-pink-300">
+            <FlaskConical className="h-3.5 w-3.5" /> Pumped Milk
+          </span>
+          <button
+            type="button"
+            onClick={() => openPastEntry("pump")}
+            className="flex items-center gap-1 text-xs text-slate-600 hover:text-pink-700 dark:text-slate-300 dark:hover:text-pink-200"
+          >
+            <Plus className="h-3.5 w-3.5" /> Manual
+          </button>
+        </div>
+
+        <div className="grid grid-cols-5 gap-2">
+          {presets.map((amt) => (
+            <button
+              key={amt}
+              type="button"
+              onClick={() => handleQuickPump(amt, false)}
+              className="rounded-xl bg-pink-100 py-3 text-xs font-semibold text-pink-900 ring-1 ring-pink-400/50 active:scale-95 dark:bg-pink-500/15 dark:text-pink-200 dark:ring-pink-400/35 sm:text-sm"
+            >
+              {amt} {profile.volumeUnit}
+            </button>
+          ))}
+          <button
+            type="button"
+            onClick={() => {
+              setPumpOpen((v) => {
+                if (!v) setPumpTime(toLocalDatetimeInput(Date.now()));
+                return !v;
+              });
+            }}
+            className={`rounded-xl py-3 text-xs font-semibold transition active:scale-95 sm:text-sm ${
+              pumpOpen
+                ? "bg-pink-600 text-white dark:bg-pink-400 dark:text-slate-950"
+                : "bg-slate-100 text-slate-800 ring-1 ring-slate-300/80 dark:bg-slate-800 dark:text-slate-200 dark:ring-slate-700"
+            }`}
+          >
+            Custom
+          </button>
+        </div>
+
+        {pumpOpen && (
+          <div className="mt-3 space-y-2.5 rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-950/90">
+            <label className="block text-[11px] text-slate-600 dark:text-slate-400">
+              Pump Time
+              <input
+                type="datetime-local"
+                value={pumpTime}
+                onChange={(e) => setPumpTime(e.target.value)}
+                className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+              />
+            </label>
+
+            <div className="grid grid-cols-4 gap-2">
+              {presets.map((amt) => (
+                <button
+                  key={amt}
+                  type="button"
+                  onClick={() => handleQuickPump(amt, true)}
+                  className="rounded-lg bg-slate-200 py-2 text-xs font-semibold text-slate-900 hover:bg-slate-300 active:scale-95 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700"
+                >
+                  {amt} {profile.volumeUnit}
+                </button>
+              ))}
+            </div>
+
+            <div className="flex gap-2">
+              <input
+                type="number"
+                step="0.5"
+                min="0.5"
+                value={pumpAmount}
+                onChange={(e) => setPumpAmount(e.target.value)}
+                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+                placeholder={`Amount (${profile.volumeUnit})`}
+              />
+              <button
+                type="button"
+                onClick={() => {
+                  const val = Number(pumpAmount);
+                  if (val > 0) handleQuickPump(val, true);
+                }}
+                className="shrink-0 rounded-lg bg-pink-600 px-4 py-2 text-sm font-semibold text-white dark:bg-pink-400 dark:text-slate-950"
+              >
+                Save
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+
       {/* Nap + Diaper Row */}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         {/* Nap */}
@@ -450,8 +567,8 @@ export function QuickActions({ status, nowMs, onToast }: Props) {
               Cancel
             </button>
           </div>
-          <div className="grid grid-cols-4 gap-2">
-            {(["nap", "feed", "diaper", "note"] as const).map((t) => (
+          <div className="grid grid-cols-5 gap-1.5">
+            {(["nap", "feed", "pump", "diaper", "note"] as const).map((t) => (
               <button
                 key={t}
                 type="button"
@@ -478,7 +595,7 @@ export function QuickActions({ status, nowMs, onToast }: Props) {
                 className="mt-1 w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
               />
             </label>
-            {pastType !== "diaper" && pastType !== "note" && !isPastBottle && (
+            {pastType !== "diaper" && pastType !== "note" && !isPastVolumeOnly && (
               <label className="text-xs text-slate-600 dark:text-slate-400">
                 End Time
                 <input
@@ -491,6 +608,22 @@ export function QuickActions({ status, nowMs, onToast }: Props) {
               </label>
             )}
           </div>
+
+          {pastType === "pump" && (
+            <label className="block text-xs text-slate-600 dark:text-slate-400">
+              Pumped Amount ({profile.volumeUnit})
+              <input
+                type="number"
+                step="0.5"
+                min="0.5"
+                required
+                value={pastAmount}
+                onChange={(e) => setPastAmount(e.target.value)}
+                placeholder={`Amount (${profile.volumeUnit})`}
+                className="mt-1 w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+              />
+            </label>
+          )}
 
           {pastType === "feed" && (
             <div className="grid grid-cols-2 gap-2">

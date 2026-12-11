@@ -80,6 +80,7 @@ interface OrionContextValue {
   startTimer: (type: "nap" | "feed", feedMethod?: FeedMethod) => void;
   stopTimer: (eventId: string) => void;
   logBottle: (method: "bottle_milk" | "bottle_formula", amountMl: number, atIso?: string) => void;
+  logPump: (amountMl: number, atIso?: string, notes?: string) => void;
   logDiaper: (kind: DiaperKind, atIso?: string) => void;
   logNote: (text: string, atIso?: string) => void;
   addPastEvent: (event: Omit<CareEvent, "id" | "babyId">) => void;
@@ -244,6 +245,27 @@ function generateDemoEvents(babyId: string): CareEvent[] {
         source: dayOffset > 2 ? "keep_import" : "app",
       });
     });
+
+    // Pumping sessions (~3/day)
+    const pumpSlots: Array<[number, number, number]> = [
+      [7, 30, 110 + (dayOffset % 3) * 15],
+      [13, 30, 95 + ((dayOffset + 1) % 3) * 15],
+      [20, 0, 105 + ((dayOffset + 2) % 2) * 15],
+    ];
+    for (const [h, m, ml] of pumpSlots) {
+      const at = makeTime(h, m);
+      if (at.getTime() > now.getTime()) continue;
+      demo.push({
+        id: crypto.randomUUID(),
+        babyId,
+        eventType: "pump",
+        startedAt: at.toISOString(),
+        endedAt: at.toISOString(),
+        amountMl: ml,
+        loggedBy: "Faith",
+        source: dayOffset > 2 ? "keep_import" : "app",
+      });
+    }
   }
 
   return sortEventsDesc(demo);
@@ -1098,6 +1120,28 @@ export function OrionProvider({ children }: { children: React.ReactNode }) {
     [profile.id, profile.caregiverName, persistInsert]
   );
 
+  const logPump = useCallback(
+    (amountMl: number, atIso?: string, notes?: string) => {
+      if (!Number.isFinite(amountMl) || amountMl <= 0) return;
+      const nowIso = atIso ?? new Date().toISOString();
+      const cleanedNotes = notes?.trim() || undefined;
+      const ev: CareEvent = {
+        id: crypto.randomUUID(),
+        babyId: profile.id,
+        eventType: "pump",
+        startedAt: nowIso,
+        endedAt: nowIso,
+        amountMl,
+        notes: cleanedNotes,
+        loggedBy: profile.caregiverName,
+        source: "app",
+      };
+      setEvents((prev) => sortEventsDesc([ev, ...prev]));
+      persistInsert([ev]);
+    },
+    [profile.id, profile.caregiverName, persistInsert]
+  );
+
   const logDiaper = useCallback(
     (kind: DiaperKind, atIso?: string) => {
       const nowIso = atIso ?? new Date().toISOString();
@@ -1272,6 +1316,7 @@ export function OrionProvider({ children }: { children: React.ReactNode }) {
         startTimer,
         stopTimer,
         logBottle,
+        logPump,
         logDiaper,
         logNote,
         addPastEvent,

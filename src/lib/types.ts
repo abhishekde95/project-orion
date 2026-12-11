@@ -1,4 +1,4 @@
-export type EventType = "feed" | "nap" | "diaper" | "note";
+export type EventType = "feed" | "nap" | "diaper" | "note" | "pump";
 
 export type FeedMethod =
   | "breast_left"
@@ -46,6 +46,8 @@ export interface DailyTrendPoint {
   bottleMilkMl: number;
   bottleFormulaMl: number;
   totalBottleMl: number;
+  pumpedMl: number;
+  pumpCount: number;
   nursingMins: number;
   daySleepHours: number;
   nightSleepHours: number;

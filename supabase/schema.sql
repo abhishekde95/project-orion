@@ -14,7 +14,7 @@ CREATE TABLE IF NOT EXISTS babies (
 CREATE TABLE IF NOT EXISTS care_events (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   baby_id UUID NOT NULL,
-  event_type TEXT NOT NULL CHECK (event_type IN ('feed', 'nap', 'diaper', 'note')),
+  event_type TEXT NOT NULL CHECK (event_type IN ('feed', 'nap', 'diaper', 'note', 'pump')),
   started_at TIMESTAMPTZ NOT NULL,
   ended_at TIMESTAMPTZ,
   feed_method TEXT,
@@ -30,11 +30,11 @@ CREATE TABLE IF NOT EXISTS care_events (
 CREATE INDEX IF NOT EXISTS idx_care_events_baby_started
   ON care_events (baby_id, started_at DESC);
 
--- Ensure existing databases created before 'note' was added allow note/milestone events
+-- Ensure existing databases created before 'note' and 'pump' were added allow all event types
 ALTER TABLE public.care_events DROP CONSTRAINT IF EXISTS care_events_event_type_check;
 ALTER TABLE public.care_events
   ADD CONSTRAINT care_events_event_type_check
-  CHECK (event_type IN ('feed', 'nap', 'diaper', 'note'));
+  CHECK (event_type IN ('feed', 'nap', 'diaper', 'note', 'pump'));
 
 -- Allow client-side anon/publishable key access for shared family sync
 GRANT USAGE ON SCHEMA public TO anon, authenticated;

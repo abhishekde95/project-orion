@@ -8,6 +8,9 @@ import {
   ExternalLink,
   FileSpreadsheet,
   HardDrive,
+  Lock,
+  LogIn,
+  LogOut,
   Moon,
   RefreshCw,
   Sun,
@@ -23,8 +26,12 @@ export default function SettingsPage() {
     setTheme,
     profile,
     events,
+    supabaseConfigured,
+    supabaseUserEmail,
     supabaseActive,
     syncStatus,
+    signInSupabase,
+    signOutSupabase,
     googleConfig,
     googleConnected,
     googleSyncStatus,
@@ -44,6 +51,24 @@ export default function SettingsPage() {
   const [joinIdInput, setJoinIdInput] = useState("");
   const [syncNotice, setSyncNotice] = useState<string | null>(null);
   const [sheetNotice, setSheetNotice] = useState<string | null>(null);
+  const [authEmail, setAuthEmail] = useState("");
+  const [authPassword, setAuthPassword] = useState("");
+  const [authBusy, setAuthBusy] = useState(false);
+  const [authError, setAuthError] = useState<string | null>(null);
+
+  const handleSupabaseSignIn = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setAuthError(null);
+    setAuthBusy(true);
+    const res = await signInSupabase(authEmail, authPassword);
+    setAuthBusy(false);
+    if (res.ok) {
+      setAuthPassword("");
+      setSyncNotice("Signed in — syncing with cloud.");
+    } else {
+      setAuthError(res.error ?? "Sign-in failed.");
+    }
+  };
 
   const exportCsv = () => {
     const headers = [
@@ -285,34 +310,103 @@ export default function SettingsPage() {
 
       {/* Sync status & Cross-User Family Sync */}
       <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900/75 dark:shadow-none">
-        <div className="flex items-start justify-between gap-3">
+        <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="flex items-center gap-3">
             {supabaseActive ? (
               <Cloud className="h-5 w-5 shrink-0 text-emerald-600 dark:text-emerald-400" />
+            ) : supabaseConfigured ? (
+              <Lock className="h-5 w-5 shrink-0 text-amber-600 dark:text-amber-300" />
             ) : (
               <HardDrive className="h-5 w-5 shrink-0 text-amber-600 dark:text-amber-300" />
             )}
             <div className="text-xs">
               <div className="font-semibold text-slate-900 dark:text-white">
-                {supabaseActive ? "Supabase Cloud Sync Active" : "Local Device Mode"}
+                {supabaseActive
+                  ? "Supabase Cloud Sync Active"
+                  : supabaseConfigured
+                  ? "Supabase Cloud Sync (Signed Out)"
+                  : "Local Device Mode"}
               </div>
               <div className="text-slate-500 dark:text-slate-400">
                 {supabaseActive
-                  ? syncStatus ?? "Changes sync in real time between linked browsers/phones."
+                  ? `${supabaseUserEmail} · ${syncStatus ?? "Changes sync in real time."}`
+                  : supabaseConfigured
+                  ? "Running in private Local Device Mode. Sign in with an authorized caregiver account to sync across phones."
                   : "Add NEXT_PUBLIC_SUPABASE_URL & ANON_KEY in .env.local to sync across devices."}
               </div>
             </div>
           </div>
           {supabaseActive && (
-            <button
-              type="button"
-              onClick={() => void syncNow()}
-              className="flex shrink-0 items-center gap-1.5 rounded-xl border border-emerald-400 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-800 dark:border-emerald-500/40 dark:bg-emerald-500/15 dark:text-emerald-200"
-            >
-              <RefreshCw className="h-3.5 w-3.5" /> Sync Now
-            </button>
+            <div className="flex shrink-0 items-center gap-2">
+              <button
+                type="button"
+                onClick={() => void syncNow()}
+                className="flex items-center gap-1.5 rounded-xl border border-emerald-400 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-800 dark:border-emerald-500/40 dark:bg-emerald-500/15 dark:text-emerald-200"
+              >
+                <RefreshCw className="h-3.5 w-3.5" /> Sync Now
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  void signOutSupabase().then(() =>
+                    setSyncNotice("Signed out — now in Local Device Mode.")
+                  );
+                }}
+                className="flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+              >
+                <LogOut className="h-3.5 w-3.5" /> Sign Out
+              </button>
+            </div>
           )}
         </div>
+
+        {supabaseConfigured && !supabaseActive && (
+          <form
+            onSubmit={handleSupabaseSignIn}
+            className="space-y-2.5 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs dark:border-slate-800 dark:bg-slate-950/70"
+          >
+            <div className="font-semibold text-slate-800 dark:text-slate-200">
+              Caregiver Sign In
+            </div>
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              <input
+                type="email"
+                required
+                autoComplete="email"
+                value={authEmail}
+                onChange={(e) => setAuthEmail(e.target.value)}
+                placeholder="Caregiver email"
+                className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+              />
+              <input
+                type="password"
+                required
+                autoComplete="current-password"
+                value={authPassword}
+                onChange={(e) => setAuthPassword(e.target.value)}
+                placeholder="Password"
+                className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+              />
+            </div>
+            {authError && (
+              <p className="text-[11px] font-medium text-rose-700 dark:text-rose-300">
+                {authError}
+              </p>
+            )}
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                Signed-out visitors stay in Local Device Mode and cannot view cloud data.
+              </p>
+              <button
+                type="submit"
+                disabled={authBusy}
+                className="flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3.5 py-1.5 text-xs font-semibold text-white disabled:opacity-50 dark:bg-emerald-500 dark:text-slate-950"
+              >
+                <LogIn className="h-3.5 w-3.5" /> {authBusy ? "Signing in..." : "Sign In"}
+              </button>
+            </div>
+          </form>
+        )}
 
         <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs dark:border-slate-800 dark:bg-slate-950/70">
           <div className="flex items-center justify-between gap-2">
@@ -443,12 +537,24 @@ export default function SettingsPage() {
             />
           </label>
           <label className="text-xs text-slate-600 dark:text-slate-400">
-            Caregiver Name (this Pixel)
+            Caregiver Name (this phone)
             <input
               type="text"
               value={profile.caregiverName}
               onChange={(e) => {
                 updateProfile({ caregiverName: e.target.value });
+                setSavedNotice(true);
+              }}
+              className="mt-1 w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+            />
+          </label>
+          <label className="text-xs text-slate-600 dark:text-slate-400">
+            Partner / Caregiver 2 Name
+            <input
+              type="text"
+              value={profile.partnerName ?? "Parent 2"}
+              onChange={(e) => {
+                updateProfile({ partnerName: e.target.value });
                 setSavedNotice(true);
               }}
               className="mt-1 w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-white"

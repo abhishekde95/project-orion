@@ -78,7 +78,7 @@ Already tracked days or weeks of logs in Google Keep? Migrate them in one pass w
    ```
 2. Install dependencies and start the dev server:
    ```sh
-   cd "/Users/abhishekde/Desktop/Project Orion"
+   cd "Project Orion"
    npm install
    npm run dev
    ```
@@ -86,11 +86,13 @@ Already tracked days or weeks of logs in Google Keep? Migrate them in one pass w
 
 ### 2. Enable Two-Phone Live Sync
 
-#### Option A: Supabase Realtime (Recommended for instant sync)
+#### Option A: Supabase Realtime (Recommended for instant private sync)
 1. Create a free project at [supabase.com](https://supabase.com).
 2. Open the **SQL Editor** and run [`supabase/schema.sql`](./supabase/schema.sql).
-3. Copy [`.env.example`](./.env.example) to `.env.local` and paste your `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY`.
-4. Copy the **Shared Family Sync ID** from **Settings** on Phone 1 and paste it into **Join** on Phone 2.
+3. In **Authentication → Users**, create accounts for your caregivers (and optionally disable public signups under **Authentication → Sign In / Providers**).
+4. Authorize those caregiver emails for your baby's UUID by running the `INSERT INTO public.baby_caregivers` snippet at the bottom of [`supabase/schema.sql`](./supabase/schema.sql).
+5. Copy [`.env.example`](./.env.example) to `.env.local` and paste your `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY`.
+6. Open **Settings** on each phone and sign in with your caregiver email & password. Unauthenticated visitors stay in private **Local Device Mode** and cannot read cloud data.
 
 #### Option B: Google Sheets Sync
 1. Follow the built-in **One-time Google Cloud setup steps** inside the **Settings** tab (enable Google Sheets API + Web OAuth Client ID).

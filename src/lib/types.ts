@@ -22,6 +22,7 @@ export interface BabyProfile {
   wakeWindowMins: number;
   volumeUnit: VolumeUnit;
   caregiverName: string;
+  partnerName?: string;
 }
 
 export interface CareEvent {

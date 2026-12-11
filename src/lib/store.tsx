@@ -39,13 +39,14 @@ const DEFAULT_GOOGLE_CLIENT_ID = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID ?? "";
 const DEFAULT_GOOGLE_SHEET_ID = extractSpreadsheetId(process.env.NEXT_PUBLIC_GOOGLE_SHEET_ID ?? "");
 
 const DEFAULT_PROFILE: BabyProfile = {
-  id: "00000000-0000-4000-8000-000000000001",
+  id: "",
   name: "Baby Orion",
   birthDate: new Date().toISOString().slice(0, 10),
   feedIntervalMins: 150,
   wakeWindowMins: 60,
   volumeUnit: "oz",
-  caregiverName: "Abhishek",
+  caregiverName: "Parent 1",
+  partnerName: "Parent 2",
 };
 
 export interface GoogleSyncConfig {
@@ -64,8 +65,12 @@ interface OrionContextValue {
   setTheme: (theme: ThemeMode) => void;
   profile: BabyProfile;
   events: CareEvent[];
+  supabaseConfigured: boolean;
+  supabaseUserEmail: string | null;
   supabaseActive: boolean;
   syncStatus: string | null;
+  signInSupabase: (email: string, password: string) => Promise<{ ok: boolean; error?: string }>;
+  signOutSupabase: () => Promise<void>;
   googleConfig: GoogleSyncConfig;
   googleConnected: boolean;
   googleSyncStatus: string | null;
@@ -197,7 +202,7 @@ function generateDemoEvents(babyId: string): CareEvent[] {
         eventType: "nap",
         startedAt: start.toISOString(),
         endedAt: clampedEnd.toISOString(),
-        loggedBy: h < 7 || h >= 19 ? "Abhishek" : "Faith",
+        loggedBy: h < 7 || h >= 19 ? "Parent 1" : "Parent 2",
         source: dayOffset > 2 ? "keep_import" : "app",
       });
     }
@@ -224,7 +229,7 @@ function generateDemoEvents(babyId: string): CareEvent[] {
         endedAt: new Date(start.getTime() + 16 * 60000).toISOString(),
         feedMethod: method,
         amountMl: isBottle ? 85 + (dayOffset % 3) * 10 : undefined,
-        loggedBy: idx % 2 === 0 ? "Faith" : "Abhishek",
+        loggedBy: idx % 2 === 0 ? "Parent 2" : "Parent 1",
         source: dayOffset > 2 ? "keep_import" : "app",
       });
     });
@@ -241,7 +246,7 @@ function generateDemoEvents(babyId: string): CareEvent[] {
         startedAt: at.toISOString(),
         endedAt: at.toISOString(),
         diaperKind: kind,
-        loggedBy: idx % 2 === 0 ? "Abhishek" : "Faith",
+        loggedBy: idx % 2 === 0 ? "Parent 1" : "Parent 2",
         source: dayOffset > 2 ? "keep_import" : "app",
       });
     });
@@ -262,7 +267,7 @@ function generateDemoEvents(babyId: string): CareEvent[] {
         startedAt: at.toISOString(),
         endedAt: at.toISOString(),
         amountMl: ml,
-        loggedBy: "Faith",
+        loggedBy: "Parent 2",
         source: dayOffset > 2 ? "keep_import" : "app",
       });
     }
@@ -365,9 +370,15 @@ export function OrionProvider({ children }: { children: React.ReactNode }) {
   const [googleToken, setGoogleToken] = useState<GoogleTokenCache | null>(null);
   const [googleSyncStatus, setGoogleSyncStatus] = useState<string | null>(null);
   const [tombstones, setTombstones] = useState<Record<string, string>>({});
+  const [supabaseUserEmail, setSupabaseUserEmail] = useState<string | null>(null);
+  const [authChecked, setAuthChecked] = useState<boolean>(() => !getSupabaseClient());
 
   const supabase = getSupabaseClient();
-  const supabaseActive = Boolean(supabase);
+  const supabaseConfigured = Boolean(supabase);
+  const supabaseActive = Boolean(supabase && supabaseUserEmail);
+
+  const supabaseUserEmailRef = useRef<string | null>(null);
+  supabaseUserEmailRef.current = supabaseUserEmail;
 
   const eventsRef = useRef<CareEvent[]>([]);
   eventsRef.current = events;
@@ -400,7 +411,11 @@ export function OrionProvider({ children }: { children: React.ReactNode }) {
     try {
       const savedProfile = localStorage.getItem(PROFILE_KEY);
       if (savedProfile) {
-        setProfile({ ...DEFAULT_PROFILE, ...JSON.parse(savedProfile) });
+        const parsed = JSON.parse(savedProfile) as Partial<BabyProfile>;
+        const validId = parsed.id && UUID_RE.test(parsed.id) ? parsed.id : crypto.randomUUID();
+        setProfile({ ...DEFAULT_PROFILE, ...parsed, id: validId });
+      } else {
+        setProfile({ ...DEFAULT_PROFILE, id: crypto.randomUUID() });
       }
       const savedEvents = localStorage.getItem(EVENTS_KEY);
       if (savedEvents) {
@@ -508,10 +523,80 @@ export function OrionProvider({ children }: { children: React.ReactNode }) {
     setThemeState(nextTheme);
   }, []);
 
+  // Restore Supabase Auth session & react to sign-in / sign-out / token refresh
+  useEffect(() => {
+    if (!supabase) {
+      setAuthChecked(true);
+      return;
+    }
+    let mounted = true;
+
+    void supabase.auth.getSession().then(({ data }) => {
+      if (!mounted) return;
+      const email = data.session?.user?.email ?? null;
+      supabaseUserEmailRef.current = email;
+      setSupabaseUserEmail(email);
+      setAuthChecked(true);
+    });
+
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (!mounted) return;
+      const email = session?.user?.email ?? null;
+      supabaseUserEmailRef.current = email;
+      setSupabaseUserEmail(email);
+      if (!email) {
+        setSyncStatus(null);
+      }
+    });
+
+    return () => {
+      mounted = false;
+      subscription.unsubscribe();
+    };
+  }, [supabase]);
+
+  const signInSupabase = useCallback(
+    async (email: string, password: string): Promise<{ ok: boolean; error?: string }> => {
+      if (!supabase) {
+        return { ok: false, error: "Supabase is not configured on this deployment." };
+      }
+      const cleanedEmail = email.trim();
+      if (!cleanedEmail || !password) {
+        return { ok: false, error: "Enter both email and password." };
+      }
+      setSyncStatus("Signing in...");
+      const { data, error } = await supabase.auth.signInWithPassword({
+        email: cleanedEmail,
+        password,
+      });
+      if (error) {
+        setSyncStatus(null);
+        return { ok: false, error: error.message };
+      }
+      const signedInEmail = data.user?.email ?? cleanedEmail;
+      supabaseUserEmailRef.current = signedInEmail;
+      setSupabaseUserEmail(signedInEmail);
+      return { ok: true };
+    },
+    [supabase]
+  );
+
+  const signOutSupabase = useCallback(async () => {
+    if (!supabase) return;
+    await supabase.auth.signOut();
+    supabaseUserEmailRef.current = null;
+    setSupabaseUserEmail(null);
+    setSyncStatus(null);
+  }, [supabase]);
+
   const pushEventsInChunks = useCallback(
     async (items: CareEvent[]): Promise<{ ok: boolean; uploadedIds: Set<string> }> => {
       const uploadedIds = new Set<string>();
-      if (!supabase || items.length === 0) return { ok: true, uploadedIds };
+      if (!supabase || !supabaseUserEmailRef.current || items.length === 0) {
+        return { ok: true, uploadedIds };
+      }
 
       let allOk = true;
       let lastErrorMsg: string | null = null;
@@ -566,7 +651,7 @@ export function OrionProvider({ children }: { children: React.ReactNode }) {
 
   const syncWithCloud = useCallback(
     async (babyId: string, mergeLocal: boolean) => {
-      if (!supabase) return;
+      if (!supabase || !supabaseUserEmailRef.current || !UUID_RE.test(babyId)) return;
       if (supabaseSyncLockRef.current) {
         await supabaseSyncLockRef.current;
         return;
@@ -739,9 +824,39 @@ export function OrionProvider({ children }: { children: React.ReactNode }) {
     [supabase, pushEventsInChunks, persistSyncedIds]
   );
 
-  // Optional Supabase load, live Realtime subscription, and 10s visible polling fallback
+  // Auto-discover assigned baby_id via baby_caregivers when signing in on a new device
   useEffect(() => {
-    if (!supabase || !ready) return;
+    if (!supabase || !ready || !authChecked || !supabaseUserEmail) return;
+    let active = true;
+
+    void (async () => {
+      const { data, error } = await supabase.from("baby_caregivers").select("baby_id");
+      if (!active || error || !data || data.length === 0) return;
+
+      const authorizedIds = data
+        .map((row) => String(row.baby_id))
+        .filter((id) => UUID_RE.test(id));
+      if (authorizedIds.length === 0) return;
+
+      const currentId = profileRef.current.id;
+      if (!authorizedIds.includes(currentId)) {
+        const targetId = authorizedIds[0];
+        // Clear any local-only/demo events from the unassigned browser UUID before pulling cloud logs
+        setEvents([]);
+        setProfile((prev) => ({ ...prev, id: targetId }));
+      }
+    })();
+
+    return () => {
+      active = false;
+    };
+  }, [supabase, ready, authChecked, supabaseUserEmail]);
+
+  // Authenticated Supabase load, live Realtime subscription, and 10s visible polling fallback
+  useEffect(() => {
+    if (!supabase || !ready || !authChecked || !supabaseUserEmail || !UUID_RE.test(profile.id)) {
+      return;
+    }
     let active = true;
 
     void (async () => {
@@ -797,7 +912,7 @@ export function OrionProvider({ children }: { children: React.ReactNode }) {
       document.removeEventListener("visibilitychange", onWake);
       supabase.removeChannel(channel);
     };
-  }, [supabase, profile.id, ready, syncWithCloud]);
+  }, [supabase, profile.id, ready, authChecked, supabaseUserEmail, syncWithCloud]);
 
   const ensureValidGoogleToken = useCallback(async (interactive: boolean): Promise<string | null> => {
     const cached = googleTokenRef.current;
@@ -1011,6 +1126,7 @@ export function OrionProvider({ children }: { children: React.ReactNode }) {
         const next = { ...prev, ...patch };
         if (
           supabase &&
+          supabaseUserEmailRef.current &&
           (patch.name !== undefined ||
             patch.birthDate !== undefined ||
             patch.feedIntervalMins !== undefined ||
@@ -1042,7 +1158,7 @@ export function OrionProvider({ children }: { children: React.ReactNode }) {
       if (moveLocalEvents) {
         const migrated = eventsRef.current.map((ev) => ({ ...ev, babyId: cleaned }));
         setEvents(migrated);
-        if (supabase && migrated.length > 0) {
+        if (supabase && supabaseUserEmailRef.current && migrated.length > 0) {
           void pushEventsInChunks(migrated);
         }
       } else {
@@ -1051,7 +1167,7 @@ export function OrionProvider({ children }: { children: React.ReactNode }) {
 
       setProfile((prev) => {
         const next = { ...prev, id: cleaned };
-        if (supabase && moveLocalEvents) {
+        if (supabase && supabaseUserEmailRef.current && moveLocalEvents) {
           void supabase.from("babies").upsert(toBabyRow(next), { onConflict: "id" });
         }
         return next;
@@ -1246,7 +1362,7 @@ export function OrionProvider({ children }: { children: React.ReactNode }) {
         return next;
       });
       setEvents((prev) => prev.filter((ev) => ev.id !== id));
-      if (supabase) {
+      if (supabase && supabaseUserEmailRef.current) {
         void supabase.from("care_events").delete().eq("id", id);
       }
       scheduleGooglePush();
@@ -1275,7 +1391,7 @@ export function OrionProvider({ children }: { children: React.ReactNode }) {
         return next;
       });
       setEvents((prev) => prev.filter((ev) => !shouldRemove(ev)));
-      if (supabase) {
+      if (supabase && supabaseUserEmailRef.current) {
         const query = supabase.from("care_events").delete().eq("baby_id", profile.id);
         void (onlyKeepImports ? query.eq("source", "keep_import") : query);
       }
@@ -1300,8 +1416,12 @@ export function OrionProvider({ children }: { children: React.ReactNode }) {
         setTheme,
         profile,
         events,
+        supabaseConfigured,
+        supabaseUserEmail,
         supabaseActive,
         syncStatus,
+        signInSupabase,
+        signOutSupabase,
         googleConfig,
         googleConnected,
         googleSyncStatus,

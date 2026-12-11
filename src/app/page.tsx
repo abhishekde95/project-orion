@@ -95,11 +95,14 @@ export default function TodayPage() {
 
         <button
           type="button"
-          onClick={() =>
+          onClick={() => {
+            const nextActive = profile.partnerName?.trim() || "Parent 2";
+            const nextPartner = profile.caregiverName.trim() || "Parent 1";
             updateProfile({
-              caregiverName: profile.caregiverName === "Abhishek" ? "Faith" : "Abhishek",
-            })
-          }
+              caregiverName: nextActive,
+              partnerName: nextPartner,
+            });
+          }}
           className="flex items-center gap-1.5 rounded-full border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-800 shadow-sm dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:shadow-none"
         >
           <UserCheck className="h-3.5 w-3.5 text-amber-600 dark:text-amber-300" />

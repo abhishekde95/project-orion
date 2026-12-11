@@ -1,9 +1,9 @@
 # Project Orion · Newborn Care Tracker & Schedule PWA
 
-A fast, mobile-first **newborn feeding, sleep, diaper, and milestone tracker** built as an installable Progressive Web App (PWA) for parents sharing care shifts across two phones.
+A fast, mobile-first **newborn feeding, pumping, sleep, diaper, and milestone tracker** built as an installable Progressive Web App (PWA) for parents sharing care shifts across two phones.
 
 <p align="center">
-  <img src="./docs/orion-demo.gif" alt="Project Orion mobile walkthrough showing Today dashboard, Notes & Milestones, Trends charts, Keep Import, and Dark/Light theme switching" width="380" />
+  <img src="./docs/orion-demo.gif" alt="Project Orion mobile walkthrough showing Today dashboard, Pumped Milk logging, Notes & Milestones, Trends charts, Keep Import, and Dark/Light theme switching" width="380" />
 </p>
 
 ## What Is Project Orion?
@@ -11,7 +11,7 @@ A fast, mobile-first **newborn feeding, sleep, diaper, and milestone tracker** b
 Caring for a newborn means constant handoffs between exhausted parents—often one-handed at 3 AM. **Project Orion** replaces scattered text notes and bloated subscription baby apps with a calm, focused, offline-ready tracker that you own and control:
 
 - **Instant shift handoff:** Open the app and immediately see how long ago the baby last ate, when the next feed or nap is due, which nursing side is up next, and how long baby has been awake or asleep.
-- **One-handed, 1-tap logging:** Start/stop live nursing and nap timers, log breast milk or formula bottles, tap Pee/Poop/Both diapers, and jot down milestones (*Took a walk*, *First smile*, *Bath*, *Tummy time*) in seconds.
+- **One-handed, 1-tap logging:** Start/stop live nursing and nap timers, log breast milk or formula bottles, record pumped breast milk volumes, tap Pee/Poop/Both diapers, and jot down milestones (*Took a walk*, *First smile*, *Bath*, *Tummy time*) in seconds.
 - **Day & night comfort:** Switch per-device between an **AMOLED Dark Background** (easy on the eyes during overnight feeds) and a crisp **Light Background** in Settings.
 - **Your data, your sync:** Works offline in **Local Device Mode** out of the box, or syncs live between two phones using either **Supabase Realtime** or your own shared **Google Sheet**—with zero Play Store install required.
 
@@ -32,7 +32,7 @@ The home screen designed for instant at-a-glance status and 1-tap entries:
   - **Diaper:** Single-tap **Pee**, **Poop**, or **Both** buttons.
   - **Note / Milestone:** Free-text note box plus 1-tap preset chips (`Took a walk`, `Tummy time`, `Bath`, `First smile`, `Vitamin D`) to capture everyday moments.
   - **+ Manual Backdating:** Every category has a `+ Manual` button to log past entries with custom start/end times and notes.
-- **Caregiver Switcher & Today's Timeline:** Toggle which parent is logging on each device, check Today's totals bar, and inline-edit or delete any timeline entry.
+- **Caregiver Switcher & Today's Timeline:** Toggle which parent is logging on each device, check Today's totals bar (Feeds, Pumped, Sleep, Diapers), and inline-edit or delete any timeline entry.
 
 ### 2. Trends & Charts (`/trends`) — Pattern Spotting
 Visualize routines over any rolling window (**Last 7d**, **14d**, **30d**, or any custom **1–90 days**):
@@ -47,7 +47,7 @@ Visualize routines over any rolling window (**Last 7d**, **14d**, **30d**, or an
 ### 3. Keep Import (`/import`) — Bring In Historical Notes
 Already tracked days or weeks of logs in Google Keep? Migrate them in one pass without losing history:
 - Upload a **Google Takeout `.zip`** archive, individual **Keep `.json`** files, or **paste a note directly**.
-- Parses natural-language times, ranges (`9:10am-10:05am nap`, `8:15am 3oz bottle`, `left 15m`, `pee & poop`), resolves ambiguous AM/PM entries monotonically across each day, and interpolates untimestamped lines.
+- Parses natural-language times, ranges (`9:10am-10:05am nap`, `8:15am 3oz bottle`, `9:00am pumped 4oz`, `left 15m`, `pee & poop`), resolves ambiguous AM/PM entries monotonically across each day, and interpolates untimestamped lines.
 - Shows a **review & checklist preview** (with automatic FNV-1a duplicate detection and an unmatched-lines list) before importing.
 
 ### 4. Settings & Sync (`/settings`) — Personalize, Sync & Export
